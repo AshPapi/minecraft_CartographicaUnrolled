@@ -14,8 +14,13 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -73,8 +78,56 @@ public final class AtlasRenderPipelines {
 
     private static final Map<Identifier, RenderType> MAP_RENDER_TYPES = new ConcurrentHashMap<>();
     private static final Map<Identifier, RenderType> LIGHT_RENDER_TYPES = new ConcurrentHashMap<>();
+    private static final MethodHandle VITRAIL_DRAWING_PACK = findStaticBoolean("dev.vitrail.render.PackChain", "drawingPack");
+    private static final MethodHandle VITRAIL_HAND_SKIP = findVitrailHandSkip();
 
     private AtlasRenderPipelines() {
+    }
+
+    private static MethodHandle findStaticBoolean(String className, String methodName) {
+        try {
+            return MethodHandles.publicLookup().findStatic(
+                    Class.forName(className),
+                    methodName,
+                    MethodType.methodType(boolean.class)
+            );
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static MethodHandle findVitrailHandSkip() {
+        try {
+            return MethodHandles.publicLookup().findStatic(
+                    Class.forName("dev.vitrail.render.HandDraw"),
+                    "skip",
+                    MethodType.methodType(boolean.class, ItemStack.class)
+            );
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    public static boolean isShaderPackActive() {
+        if (VITRAIL_DRAWING_PACK == null) {
+            return false;
+        }
+        try {
+            return (boolean) VITRAIL_DRAWING_PACK.invokeExact();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static boolean shouldSkipFirstPersonPass() {
+        if (VITRAIL_HAND_SKIP == null) {
+            return false;
+        }
+        try {
+            return (boolean) VITRAIL_HAND_SKIP.invokeExact(ItemStack.EMPTY);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static void registerPipelines(Consumer<RenderPipeline> pipelineRegistrar, Consumer<OitPipelineSet> oitRegistrar) {
@@ -91,6 +144,9 @@ public final class AtlasRenderPipelines {
     }
 
     public static RenderType atlasMapLayer(Identifier texture) {
+        if (isShaderPackActive()) {
+            return RenderTypes.entityTranslucent(texture, false);
+        }
         return MAP_RENDER_TYPES.computeIfAbsent(texture, id -> RenderTypeInvoker.cartographica_unrolled$create(
                 "cartographica_atlas_map",
                 RenderSetup.builder(ATLAS_MAP_PIPELINE)
@@ -102,6 +158,9 @@ public final class AtlasRenderPipelines {
     }
 
     public static RenderType atlasLightLayer(Identifier texture) {
+        if (isShaderPackActive()) {
+            return RenderTypes.entityTranslucent(texture, false);
+        }
         return LIGHT_RENDER_TYPES.computeIfAbsent(texture, id -> RenderTypeInvoker.cartographica_unrolled$create(
                 "cartographica_atlas_light",
                 RenderSetup.builder(ATLAS_LIGHT_PIPELINE)

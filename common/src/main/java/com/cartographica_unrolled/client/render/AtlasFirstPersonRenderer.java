@@ -3,6 +3,7 @@ package com.cartographica_unrolled.client.render;
 import com.cartographica_unrolled.client.state.AtlasStateManager;
 import com.cartographica_unrolled.data.AtlasDataHolder;
 import com.cartographica_unrolled.util.AtlasMath;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -74,6 +75,9 @@ public final class AtlasFirstPersonRenderer {
         float t = AtlasStateManager.getInterpolatedProgress(partialTick);
         if (t <= 0.001f) {
             return false;
+        }
+        if (AtlasRenderPipelines.shouldSkipFirstPersonPass()) {
+            return true;
         }
 
         Minecraft mc = Minecraft.getInstance();
@@ -194,7 +198,7 @@ public final class AtlasFirstPersonRenderer {
             float aspect = (float) winW / winH;
             float targetScaleX = halfHeight * aspect * (1.0f - 24.0f / guiWidth) / AtlasSurfaceRenderer.MAP_HALF_W;
             float targetScaleY = halfHeight * (1.0f - 24.0f / guiHeight) / AtlasSurfaceRenderer.MAP_HALF_H;
-            Matrix4f targetPose = SCRATCH_TARGET_POSE.set(camera.viewRotationMatrix).invert()
+            Matrix4f targetPose = SCRATCH_TARGET_POSE.set(RenderSystem.getModelViewStack()).invert()
                     .translate(0.0f, 0.0f, -distance - 0.0091f)
                     .scale(targetScaleX, targetScaleY, 1.0f);
 
